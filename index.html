@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student-Project Graph Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom styles for vis-network */
+        #mynetwork {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            background-color: #f8fafc;
+        }
+        .vis-network:focus {
+            outline: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div class="flex flex-col lg:flex-row h-screen p-4 gap-4">
+
+        <!-- Controls Panel -->
+        <div class="w-full lg:w-1/4 xl:w-1/5 bg-white p-4 rounded-lg shadow-md overflow-y-auto">
+            <h1 class="text-2xl font-bold mb-4 text-gray-700">Controls</h1>
+
+            <!-- Add Project -->
+            <div class="mb-4">
+                <h2 class="text-lg font-semibold mb-2">Add Project</h2>
+                <input type="text" id="projectName" placeholder="Project Name" class="w-full p-2 border rounded-md mb-2 focus:ring-2 focus:ring-blue-500">
+                <button id="addProjectBtn" class="w-full bg-blue-500 text-white p-2 rounded-md hover:bg-blue-600 transition-colors">Add Project</button>
+            </div>
+
+            <!-- Add Student -->
+            <div class="mb-4">
+                <h2 class="text-lg font-semibold mb-2">Add Student</h2>
+                <input type="text" id="studentName" placeholder="Student Name" class="w-full p-2 border rounded-md mb-2 focus:ring-2 focus:ring-indigo-500">
+                <button id="addStudentBtn" class="w-full bg-indigo-500 text-white p-2 rounded-md hover:bg-indigo-600 transition-colors">Add Student</button>
+            </div>
+            
+            <!-- Upload CSV -->
+            <div class="mb-4">
+                <h2 class="text-lg font-semibold mb-2">Upload CSV</h2>
+                <p class="text-xs text-gray-500 mb-2">Cols: StudentName, ProjectName_First, ...</p>
+                <input type="file" id="csvFileInput" accept=".csv" class="w-full text-sm p-1 border rounded-md file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200">
+                <button id="uploadCsvBtn" class="w-full bg-teal-500 text-white p-2 rounded-md hover:bg-teal-600 transition-colors mt-2">Generate from CSV</button>
+                <button id="clearGraphBtn" class="w-full bg-orange-500 text-white p-2 rounded-md hover:bg-orange-600 transition-colors mt-2">Clear Graph & State</button>
+            </div>
+
+            <!-- Create Edge -->
+            <div class="mb-4">
+                <h2 class="text-lg font-semibold mb-2">Create Preference Edge</h2>
+                <select id="studentSelectEdge" class="w-full p-2 border rounded-md mb-2 bg-white"></select>
+                <select id="projectSelectEdge" class="w-full p-2 border rounded-md mb-2 bg-white"></select>
+                <select id="edgeType" class="w-full p-2 border rounded-md mb-2 bg-white">
+                    <option value="1">1st Preference</option>
+                    <option value="2">2nd Preference</option>
+                    <option value="3">3rd Preference</option>
+                    <option value="4">4th Preference</option>
+                    <option value="none">No Preference</option>
+                </select>
+                <button id="addEdgeBtn" class="w-full bg-gray-700 text-white p-2 rounded-md hover:bg-gray-800 transition-colors">Add Edge</button>
+            </div>
+            
+            <!-- Assign Student -->
+            <div class="mb-4">
+                <h2 class="text-lg font-semibold mb-2">Assign Student to Project</h2>
+                <select id="studentSelectAssign" class="w-full p-2 border rounded-md mb-2 bg-white"></select>
+                <select id="projectSelectAssign" class="w-full p-2 border rounded-md mb-2 bg-white"></select>
+                <button id="assignStudentBtn" class="w-full bg-green-500 text-white p-2 rounded-md hover:bg-green-600 transition-colors">Assign</button>
+            </div>
+
+            <!-- Search -->
+            <div class="mb-4">
+                 <h2 class="text-lg font-semibold mb-2">Search & View</h2>
+                 <input type="text" id="searchStudent" placeholder="Search Student..." class="w-full p-2 border rounded-md mb-2" list="student-list">
+                 <datalist id="student-list"></datalist>
+                 <button id="searchStudentBtn" class="w-full text-sm bg-gray-200 p-2 rounded-md hover:bg-gray-300">Zoom to Student</button>
+                 <input type="text" id="searchProject" placeholder="Search Project..." class="w-full p-2 border rounded-md mt-2 mb-2" list="project-list">
+                 <datalist id="project-list"></datalist>
+                 <button id="searchProjectBtn" class="w-full text-sm bg-gray-200 p-2 rounded-md hover:bg-gray-300 mb-2">Isolate Project View</button>
+                 <button id="resetViewBtn" class="w-full text-sm bg-red-500 text-white p-2 rounded-md hover:bg-red-600">Reset View</button>
+            </div>
+            
+            <!-- Legend -->
+            <div class="mb-4">
+                <h2 class="text-lg font-semibold mb-2">Legend</h2>
+                <ul class="text-sm space-y-1">
+                    <li class="flex items-center"><span class="w-4 h-4 mr-2 rounded bg-gray-300"></span> Student (Unassigned)</li>
+                    <li class="flex items-center"><span class="w-4 h-4 mr-2" style="background-color: #FFC107;"></span> Student (Assigned)</li>
+                    <li class="flex items-center"><span class="w-4 h-4 mr-2 rounded-sm bg-blue-300"></span> Project</li>
+                    <li class="flex items-center"><hr class="w-4 mr-2 border-gray-700 border-t-2"> 1st Pref</li>
+                    <li class="flex items-center"><hr class="w-4 mr-2 border-gray-700 border-t-2 border-dashed"> 2nd Pref</li>
+                    <li class="flex items-center"><hr class="w-4 mr-2 border-gray-500 border-t-2 border-dotted"> 3rd Pref</li>
+                    <li class="flex items-center"><hr class="w-4 mr-2 border-gray-400 border-t-2"> 4th Pref</li>
+                    <li class="flex items-center"><hr class="w-4 mr-2 border-gray-300 border-t-2 border-dashed"> No Pref</li>
+                </ul>
+            </div>
+
+            <!-- Edge Type Filter -->
+            <div>
+                <h2 class="text-lg font-semibold mb-2">Filter Edges</h2>
+                <div id="edgeFilterControls" class="grid grid-cols-2 gap-2 text-sm">
+                    <div><input type="checkbox" id="filter1" value="1" class="mr-1 filter-cb" checked><label for="filter1">1st Pref</label></div>
+                    <div><input type="checkbox" id="filter2" value="2" class="mr-1 filter-cb" checked><label for="filter2">2nd Pref</label></div>
+                    <div><input type="checkbox" id="filter3" value="3" class="mr-1 filter-cb" checked><label for="filter3">3rd Pref</label></div>
+                    <div><input type="checkbox" id="filter4" value="4" class="mr-1 filter-cb" checked><label for="filter4">4th Pref</label></div>
+                    <div><input type="checkbox" id="filternone" value="none" class="mr-1 filter-cb" checked><label for="filternone">No Pref</label></div>
+                    <div><input type="checkbox" id="filterassignment" value="assignment" class="mr-1 filter-cb" checked><label for="filterassignment">Assigned</label></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Graph Visualization -->
+        <div class="w-full lg:w-3/4 xl:w-4/5 h-full">
+            <div id="mynetwork" class="rounded-lg shadow-md"></div>
+        </div>
+
+    </div>
+    
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-red-500 text-white py-2 px-4 rounded-md shadow-lg opacity-0 transition-opacity duration-300">
+        <span id="toast-message"></span>
+    </div>
+
+
+    <script type="text/javascript">
+        // DOM element references
+        const projectNameInput = document.getElementById('projectName');
+        const addProjectBtn = document.getElementById('addProjectBtn');
+        const studentNameInput = document.getElementById('studentName');
+        const addStudentBtn = document.getElementById('addStudentBtn');
+        const csvFileInput = document.getElementById('csvFileInput');
+        const uploadCsvBtn = document.getElementById('uploadCsvBtn');
+        const clearGraphBtn = document.getElementById('clearGraphBtn');
+        const studentSelectEdge = document.getElementById('studentSelectEdge');
+        const projectSelectEdge = document.getElementById('projectSelectEdge');
+        const edgeTypeSelect = document.getElementById('edgeType');
+        const addEdgeBtn = document.getElementById('addEdgeBtn');
+        const studentSelectAssign = document.getElementById('studentSelectAssign');
+        const projectSelectAssign = document.getElementById('projectSelectAssign');
+        const assignStudentBtn = document.getElementById('assignStudentBtn');
+        const searchStudentInput = document.getElementById('searchStudent');
+        const studentDataList = document.getElementById('student-list');
+        const searchStudentBtn = document.getElementById('searchStudentBtn');
+        const searchProjectInput = document.getElementById('searchProject');
+        const projectDataList = document.getElementById('project-list');
+        const searchProjectBtn = document.getElementById('searchProjectBtn');
+        const resetViewBtn = document.getElementById('resetViewBtn');
+        const edgeFilterControls = document.getElementById('edgeFilterControls');
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+
+        // Graph data
+        const nodes = new vis.DataSet([]);
+        const edges = new vis.DataSet([]);
+        let projectColors = {};
+
+        // Edge Filtering
+        let activeEdgeFilters = new Set(['1', '2', '3', '4', 'none', 'assignment']);
+        const edgesView = new vis.DataView(edges, {
+            filter: (edge) => activeEdgeFilters.has(edge.edgeType)
+        });
+
+        // Graph options
+        const options = {
+            nodes: { font: { size: 16, color: '#333' }, borderWidth: 2 },
+            edges: { width: 2, smooth: { enabled: true, type: "dynamic", roundness: 0.5 } },
+            physics: { enabled: true, solver: 'forceAtlas2Based', forceAtlas2Based: { gravitationalConstant: -50, centralGravity: 0.01, springConstant: 0.08, springLength: 100, damping: 0.4, avoidOverlap: 0.5 } },
+            interaction: { hover: true, tooltipDelay: 200 },
+            layout: { randomSeed: 42 }
+        };
+
+        // Initialize the network
+        const container = document.getElementById('mynetwork');
+        const data = { nodes: nodes, edges: edgesView };
+        const network = new vis.Network(container, data, options);
+
+        // --- Event Listeners ---
+        network.on("stabilizationIterationsDone", () => network.setOptions({ physics: false }));
+
+        network.on('select', (params) => {
+            const { nodes: selectedNodeIds } = params;
+            const allNodes = nodes.get({ returnType: 'Object' });
+            
+            const resetAllStyles = () => {
+                const nodesToReset = Object.values(allNodes).map(node => {
+                    let update = { id: node.id };
+                    if (node.group === 'student') {
+                        if (node.assignedTo) {
+                            const projectColor = projectColors[node.assignedTo];
+                            update.color = { background: projectColor, border: projectColor };
+                            update.font = { color: '#ffffff' };
+                        } else {
+                            update.color = { background: '#D1D5DB', border: '#6B7280' };
+                            update.font = { color: '#333' };
+                        }
+                    } else {
+                        update.color = { background: projectColors[node.id], border: projectColors[node.id] };
+                        update.font = { color: '#ffffff' };
+                    }
+                    return update;
+                });
+
+                const allEdges = edges.get({ returnType: 'Object' });
+                const edgesToReset = Object.values(allEdges).map(edge => {
+                    const style = getEdgeStyle(edge.edgeType);
+                    let update = { id: edge.id, ...style };
+                    if (edge.edgeType === 'assignment') {
+                        const studentNode = allNodes[edge.from];
+                        if (studentNode && studentNode.assignedTo) {
+                           const projectColor = projectColors[studentNode.assignedTo];
+                           update.color = { color: projectColor, highlight: projectColor };
+                        }
+                    }
+                    return update;
+                });
+                
+                nodes.update(nodesToReset);
+                edges.update(edgesToReset);
+            };
+
+            if (selectedNodeIds.length > 0) {
+                const selectedId = selectedNodeIds[0];
+                const selectedNode = allNodes[selectedId];
+
+                if (selectedNode && selectedNode.group === 'student') {
+                    resetAllStyles(); // Reset first to clear previous selections
+                    const visibleNodeIds = new Set([selectedId, ...network.getConnectedNodes(selectedId)]);
+                    const nodesToUpdate = Object.values(allNodes)
+                        .filter(node => !visibleNodeIds.has(node.id))
+                        .map(node => ({ id: node.id, color: { background: '#f0f0f0', border: '#d3d3d3' }, font: { color: '#d3d3d3' } }));
+
+                    const allEdges = edges.get({ returnType: 'Object' });
+                    const edgesToUpdate = Object.values(allEdges)
+                        .filter(edge => edge.from !== selectedId && edge.to !== selectedId)
+                        .map(edge => ({ id: edge.id, color: '#e5e5e5' }));
+                    
+                    nodes.update(nodesToUpdate);
+                    edges.update(edgesToUpdate);
+                    return;
+                }
+            }
+            resetAllStyles();
+        });
+
+        edgeFilterControls.addEventListener('change', () => {
+            activeEdgeFilters.clear();
+            document.querySelectorAll('.filter-cb:checked').forEach(cb => activeEdgeFilters.add(cb.value));
+            edgesView.refresh();
+        });
+
+        // --- State Management Functions ---
+        function saveStateToLocalStorage() {
+            try {
+                const allNodes = nodes.get();
+                const allEdges = edges.get();
+                localStorage.setItem('graphNodes', JSON.stringify(allNodes));
+                localStorage.setItem('graphEdges', JSON.stringify(allEdges));
+                localStorage.setItem('projectColors', JSON.stringify(projectColors));
+            } catch (e) {
+                console.error("Failed to save state to localStorage", e);
+                showToast("Could not save graph state.");
+            }
+        }
+
+        function loadStateFromLocalStorage() {
+            try {
+                const savedNodes = localStorage.getItem('graphNodes');
+                const savedEdges = localStorage.getItem('graphEdges');
+                const savedColors = localStorage.getItem('projectColors');
+
+                if (savedNodes && savedEdges && savedColors) {
+                    nodes.add(JSON.parse(savedNodes));
+                    edges.add(JSON.parse(savedEdges));
+                    projectColors = JSON.parse(savedColors);
+                    updateDynamicUIElements();
+                    showToast("Graph loaded from previous session.");
+                } else {
+                    addInitialData(); // Load default data if nothing is saved
+                }
+            } catch (e) {
+                console.error("Failed to load state from localStorage", e);
+                showToast("Could not load saved graph state.");
+                addInitialData(); // Fallback on error
+            }
+        }
+
+        // --- Helper Functions ---
+        function showToast(message) {
+            toastMessage.textContent = message;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 3000);
+        }
+
+        function generateColor() {
+            return '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
+        }
+        
+        function updateDynamicUIElements() {
+            const studentNodes = nodes.get({ filter: item => item.group === 'student' });
+            const projectNodes = nodes.get({ filter: item => item.group === 'project' });
+            studentSelectEdge.innerHTML = '<option value="">Select Student</option>';
+            projectSelectEdge.innerHTML = '<option value="">Select Project</option>';
+            studentSelectAssign.innerHTML = '<option value="">Select Student</option>';
+            projectSelectAssign.innerHTML = '<option value="">Select Project</option>';
+            studentDataList.innerHTML = '';
+            projectDataList.innerHTML = '';
+            studentNodes.forEach(n => {
+                studentSelectEdge.innerHTML += `<option value="${n.id}">${n.label}</option>`;
+                studentSelectAssign.innerHTML += `<option value="${n.id}">${n.label}</option>`;
+                studentDataList.innerHTML += `<option value="${n.label}">`;
+            });
+            projectNodes.forEach(n => {
+                projectSelectEdge.innerHTML += `<option value="${n.id}">${n.label}</option>`;
+                projectSelectAssign.innerHTML += `<option value="${n.id}">${n.label}</option>`;
+                projectDataList.innerHTML += `<option value="${n.label}">`;
+            });
+        }
+        
+        function getEdgeStyle(type) {
+            switch(type) {
+                case '1': return { title: '1st Preference', color: { color: '#374151', highlight: '#10B981' }, dashes: false, width: 2 };
+                case '2': return { title: '2nd Preference', color: { color: '#374151', highlight: '#10B981' }, dashes: [5, 5], width: 2 };
+                case '3': return { title: '3rd Preference', color: { color: '#6B7280', highlight: '#10B981' }, dashes: [2, 2], width: 2 };
+                case '4': return { title: '4th Preference', color: { color: '#9CA3AF', highlight: '#10B981' }, dashes: false, width: 1 };
+                case 'assignment': return { title: 'Assigned', dashes: false, width: 4 };
+                case 'none': default: return { title: 'No Preference', color: { color: '#D1D5DB', highlight: '#10B981' }, dashes: [3, 3], width: 2 };
+            }
+        }
+        
+        function parseAndDrawFromCsv(csvText) {
+            nodes.clear();
+            edges.clear();
+            projectColors = {};
+            network.setOptions({ physics: true });
+            const lines = csvText.trim().split(/\r?\n/);
+            const headers = lines[0].trim().split(',').map(h => h.trim());
+            const rows = lines.slice(1);
+            const studentNameIndex = headers.indexOf('StudentName');
+            const projectIndices = { '1': headers.indexOf('ProjectName_First'), '2': headers.indexOf('ProjectName_Second'), '3': headers.indexOf('ProjectName_Third'), '4': headers.indexOf('ProjectName_Fourth') };
+            if (studentNameIndex === -1) { showToast("CSV must have a 'StudentName' column."); return; }
+            rows.forEach(rowText => {
+                const row = rowText.trim().split(',');
+                const studentName = row[studentNameIndex]?.trim();
+                if (!studentName) return;
+                if (!nodes.get(studentName)) { nodes.add({ id: studentName, label: studentName, shape: 'ellipse', color: { background: '#D1D5DB', border: '#6B7280' }, group: 'student' }); }
+                for (const pref in projectIndices) {
+                    const projectIndex = projectIndices[pref];
+                    if (projectIndex > -1 && row[projectIndex]) {
+                        const projectName = row[projectIndex].trim();
+                        if (projectName) {
+                            if (!nodes.get(projectName)) {
+                                const color = generateColor();
+                                projectColors[projectName] = color;
+                                nodes.add({ id: projectName, label: projectName, shape: 'box', color: { background: color, border: color }, font: { color: '#ffffff' }, group: 'project' });
+                            }
+                            const edgeId = `${studentName}-${projectName}`;
+                            if (!edges.get(edgeId)) { edges.add({ id: edgeId, from: studentName, to: projectName, ...getEdgeStyle(pref), edgeType: pref }); }
+                        }
+                    }
+                }
+            });
+            updateDynamicUIElements();
+            saveStateToLocalStorage();
+            showToast(`Graph generated from CSV with ${nodes.length} nodes and ${edges.length} edges.`);
+        }
+
+        // --- Control Panel Button Event Listeners ---
+        addProjectBtn.addEventListener('click', () => {
+            const name = projectNameInput.value.trim();
+            if (!name) { showToast("Project name cannot be empty."); return; }
+            if (nodes.get(name)) { showToast("A node with this name already exists."); return; }
+            const color = generateColor();
+            projectColors[name] = color;
+            nodes.add({ id: name, label: name, shape: 'box', color: { background: color, border: color }, font: { color: '#ffffff' }, group: 'project' });
+            projectNameInput.value = '';
+            updateDynamicUIElements();
+            saveStateToLocalStorage();
+        });
+        
+        addStudentBtn.addEventListener('click', () => {
+            const name = studentNameInput.value.trim();
+            if (!name) { showToast("Student name cannot be empty."); return; }
+            if (nodes.get(name)) { showToast("A node with this name already exists."); return; }
+            nodes.add({ id: name, label: name, shape: 'ellipse', color: { background: '#D1D5DB', border: '#6B7280' }, group: 'student' });
+            studentNameInput.value = '';
+            updateDynamicUIElements();
+            saveStateToLocalStorage();
+        });
+
+        clearGraphBtn.addEventListener('click', () => {
+            nodes.clear();
+            edges.clear();
+            projectColors = {};
+            localStorage.removeItem('graphNodes');
+            localStorage.removeItem('graphEdges');
+            localStorage.removeItem('projectColors');
+            updateDynamicUIElements();
+            showToast("Graph and saved state cleared.");
+        });
+
+        uploadCsvBtn.addEventListener('click', () => {
+            const file = csvFileInput.files[0];
+            if (!file) { showToast("Please select a CSV file to upload."); return; }
+            const reader = new FileReader();
+            reader.onload = e => parseAndDrawFromCsv(e.target.result);
+            reader.onerror = () => showToast("Error reading the file.");
+            reader.readAsText(file);
+        });
+
+        addEdgeBtn.addEventListener('click', () => {
+            const studentId = studentSelectEdge.value;
+            const projectId = projectSelectEdge.value;
+            const type = edgeTypeSelect.value;
+            if (!studentId || !projectId) { showToast("Please select a student and a project."); return; }
+            const edgeId = `${studentId}-${projectId}`;
+            if (edges.get(edgeId)) { showToast("An edge already exists between this student and project."); return; }
+            edges.add({ id: edgeId, from: studentId, to: projectId, ...getEdgeStyle(type), edgeType: type });
+            saveStateToLocalStorage();
+        });
+        
+        assignStudentBtn.addEventListener('click', () => {
+            const studentId = studentSelectAssign.value;
+            const projectId = projectSelectAssign.value;
+            if (!studentId || !projectId) { showToast("Please select a student and a project to assign."); return; }
+            const studentNode = nodes.get(studentId);
+            const projectColor = projectColors[projectId];
+            nodes.update({ id: studentId, color: { background: projectColor, border: projectColor }, font: { color: '#ffffff' }, assignedTo: projectId });
+            const edgeId = `${studentId}-${projectId}`;
+            const style = getEdgeStyle('assignment');
+            const assignmentColor = { color: projectColor, highlight: projectColor };
+            if (edges.get(edgeId)) {
+                edges.update({ id: edgeId, ...style, color: assignmentColor, edgeType: 'assignment' });
+            } else {
+                edges.add({ id: edgeId, from: studentId, to: projectId, ...style, color: assignmentColor, edgeType: 'assignment' });
+            }
+            saveStateToLocalStorage();
+        });
+
+        searchStudentBtn.addEventListener('click', () => {
+            const name = searchStudentInput.value.trim();
+            if (!name) { showToast("Enter a student name to search."); return; }
+            if (nodes.get(name)) { network.focus(name, { scale: 1.5, animation: true }); } 
+            else { showToast("Student not found."); }
+        });
+
+        searchProjectBtn.addEventListener('click', () => {
+            const name = searchProjectInput.value.trim();
+            if (!name) { showToast("Enter a project name to search."); return; }
+            const projectNode = nodes.get(name);
+            if (projectNode) {
+                const connectedNodes = network.getConnectedNodes(name);
+                const allNodesToShow = new Set([name, ...connectedNodes]);
+                const updatedNodes = nodes.map(node => ({ ...node, hidden: !allNodesToShow.has(node.id) }));
+                nodes.update(updatedNodes);
+            } else { showToast("Project not found."); }
+        });
+        
+        resetViewBtn.addEventListener('click', () => {
+            nodes.update(nodes.map(node => ({...node, hidden: false})));
+            document.querySelectorAll('.filter-cb').forEach(cb => cb.checked = true);
+            activeEdgeFilters = new Set(['1', '2', '3', '4', 'none', 'assignment']);
+            edgesView.refresh();
+            network.setOptions({ physics: true });
+            network.fit({ animation: true });
+            searchStudentInput.value = '';
+            searchProjectInput.value = '';
+        });
+
+        function addInitialData() {
+            ['Quantum AI', 'Eco-Bricks', 'DataViz Suite'].forEach(name => {
+                const color = generateColor();
+                projectColors[name] = color;
+                nodes.add({ id: name, label: name, shape: 'box', color: { background: color, border: color }, font: { color: '#fff' }, group: 'project' });
+            });
+            ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve'].forEach(name => {
+                nodes.add({ id: name, label: name, shape: 'ellipse', color: { background: '#D1D5DB', border: '#6B7280' }, group: 'student' });
+            });
+            edges.add([
+                { id: 'Alice-Quantum AI', from: 'Alice', to: 'Quantum AI', ...getEdgeStyle('1'), edgeType: '1' },
+                { id: 'Alice-Eco-Bricks', from: 'Alice', to: 'Eco-Bricks', ...getEdgeStyle('2'), edgeType: '2' },
+                { id: 'Bob-Quantum AI', from: 'Bob', to: 'Quantum AI', ...getEdgeStyle('1'), edgeType: '1' },
+                { id: 'Charlie-Eco-Bricks', from: 'Charlie', to: 'Eco-Bricks', ...getEdgeStyle('1'), edgeType: '1' },
+                { id: 'Diana-DataViz Suite', from: 'Diana', to: 'DataViz Suite', ...getEdgeStyle('1'), edgeType: '1' },
+                { id: 'Eve-Quantum AI', from: 'Eve', to: 'Quantum AI', ...getEdgeStyle('3'), edgeType: '3' },
+                { id: 'Eve-DataViz Suite', from: 'Eve', to: 'DataViz Suite', ...getEdgeStyle('none'), edgeType: 'none' },
+            ]);
+            updateDynamicUIElements();
+            saveStateToLocalStorage(); // Save the initial state for the next session
+        }
+
+        window.onload = () => {
+            network.setOptions({ physics: true });
+            loadStateFromLocalStorage();
+        };
+
+    </script>
+</body>
+</html>
+
