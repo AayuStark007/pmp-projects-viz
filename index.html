@@ -432,9 +432,33 @@
             const studentId = studentSelectAssign.value;
             const projectId = projectSelectAssign.value;
             if (!studentId || !projectId) { showToast("Please select a student and a project to assign."); return; }
+
+            // Find and revert any previous assignment for this student
+            const studentEdges = edges.get({ 
+                filter: item => (item.from === studentId || item.to === studentId) && item.edgeType === 'assignment' 
+            });
+
+            if (studentEdges.length > 0) {
+                const previousAssignmentEdge = studentEdges[0];
+                // Since we don't know the original preference, we revert it to a 'No Preference' edge.
+                // This prevents losing the connection entirely.
+                const revertedStyle = getEdgeStyle('none');
+                edges.update({
+                    id: previousAssignmentEdge.id,
+                    ...revertedStyle,
+                    edgeType: 'none'
+                });
+            }
+
             const studentNode = nodes.get(studentId);
             const projectColor = projectColors[projectId];
+            // Unset previous assignment if any, then set new one
+            const oldProjectId = studentNode.assignedTo;
+            if(oldProjectId && oldProjectId !== projectId) {
+                 nodes.update({ id: studentId, assignedTo: null }); // Temporarily clear
+            }
             nodes.update({ id: studentId, color: { background: projectColor, border: projectColor }, font: { color: '#ffffff' }, assignedTo: projectId });
+
             const edgeId = `${studentId}-${projectId}`;
             const style = getEdgeStyle('assignment');
             const assignmentColor = { color: projectColor, highlight: projectColor };
